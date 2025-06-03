@@ -1,0 +1,26 @@
+{
+  "name": "sprintpulse",
+  "version": "1.0.0",
+  "description": "Full-stack collaborative sprint planning, Kanban board, time tracking, and team analytics workspace built with Node.js and modern JavaScript.",
+  "type": "module",
+  "main": "src/server/index.js",
+  "scripts": {
+    "start": "node src/server/index.js",
+    "dev": "node --watch src/server/index.js",
+    "seed": "node scripts/seed.js",
+    "test": "node --test tests/**/*.test.js"
+  },
+  "engines": {
+    "node": ">=18.18.0"
+  },
+  "keywords": [
+    "nodejs",
+    "javascript",
+    "fullstack",
+    "kanban",
+    "sprint-planner",
+    "sse",
+    "rest-api"
+  ],
+  "license": "MIT"
+}
