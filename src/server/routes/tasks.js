@@ -134,7 +134,15 @@ export function registerTaskRoutes(router, { store, events }) {
     assertProjectMember(state, task.projectId, ctx.user.id);
     const comments = state.comments
       .filter((c) => c.taskId === task.id)
-      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+      .map((c) => {
+        const author = state.users.find((u) => u.id === c.authorId);
+        return {
+          ...c,
+          authorName: author?.name ?? 'Unknown',
+          authorColor: author?.avatarColor ?? '#64748b'
+        };
+      });
     const timeLogs = state.timeLogs
       .filter((l) => l.taskId === task.id)
       .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
@@ -249,5 +257,80 @@ export function registerTaskRoutes(router, { store, events }) {
 
     events?.publish(removed.projectId, 'task.deleted', { taskId: removed.id });
     sendJson(ctx.res, 200, { deleted: true, id: removed.id });
+  });
+
+  router.post('/api/tasks/:id/subtasks', requireAuth, async (ctx) => {
+    const title = requireString(ctx.body.title, 'title', { min: 1, max: 140 });
+
+    const task = await store.transaction((draft) => {
+      const target = draft.tasks.find((t) => t.id === ctx.params.id);
+      if (!target) {
+        throw notFound('Task not found');
+      }
+      assertProjectMember(draft, target.projectId, ctx.user.id);
+      target.subtasks.push({
+        id: createId('sub'),
+        title,
+        done: false,
+        createdAt: nowIso()
+      });
+      target.updatedAt = nowIso();
+      recordActivity(draft, {
+        projectId: target.projectId,
+        taskId: target.id,
+        actorId: ctx.user.id,
+        action: 'subtask.added',
+        summary: `${ctx.user.name} added checklist item "${title}"`
+      });
+      return hydrateTask(target, draft);
+    });
+
+    events?.publish(task.projectId, 'task.updated', { task });
+    sendJson(ctx.res, 201, { task });
+  });
+
+  router.patch('/api/tasks/:id/subtasks/:subId', requireAuth, async (ctx) => {
+    const task = await store.transaction((draft) => {
+      const target = draft.tasks.find((t) => t.id === ctx.params.id);
+      if (!target) {
+        throw notFound('Task not found');
+      }
+      assertProjectMember(draft, target.projectId, ctx.user.id);
+      const sub = target.subtasks.find((s) => s.id === ctx.params.subId);
+      if (!sub) {
+        throw notFound('Subtask not found');
+      }
+      if (ctx.body.title !== undefined) {
+        sub.title = requireString(ctx.body.title, 'title', { min: 1, max: 140 });
+      }
+      if (typeof ctx.body.done === 'boolean') {
+        sub.done = ctx.body.done;
+      }
+      target.updatedAt = nowIso();
+      return hydrateTask(target, draft);
+    });
+
+    events?.publish(task.projectId, 'task.updated', { task });
+    sendJson(ctx.res, 200, { task });
+  });
+
+  router.delete('/api/tasks/:id/subtasks/:subId', requireAuth, async (ctx) => {
+    const task = await store.transaction((draft) => {
+      const target = draft.tasks.find((t) => t.id === ctx.params.id);
+      if (!target) {
+        throw notFound('Task not found');
+      }
+      assertProjectMember(draft, target.projectId, ctx.user.id);
+      const idx = target.subtasks.findIndex((s) => s.id === ctx.params.subId);
+      if (idx === -1) {
+        throw notFound('Subtask not found');
+      }
+      target.subtasks.splice(idx, 1);
+      target.updatedAt = nowIso();
+      return hydrateTask(target, draft);
+    });
+
+    events?.publish(task.projectId, 'task.updated', { task });
+    sendJson(ctx.res, 200, { task });
   });
 }
