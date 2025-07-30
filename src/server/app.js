@@ -1,0 +1,72 @@
+import http from 'node:http';
+import { URL } from 'node:url';
+import { attachSessionMiddleware } from './auth/session.js';
+import { loadConfig } from './config.js';
+import { JsonStore } from './db/store.js';
+import { createLogger } from './logger.js';
+import {
+  errorHandlerMiddleware,
+  jsonBodyMiddleware,
+  requestLoggerMiddleware,
+  securityHeadersMiddleware
+} from './middleware.js';
+import { registerAuthRoutes } from './routes/auth.js';
+import { registerCommentRoutes } from './routes/comments.js';
+import { registerProjectRoutes } from './routes/projects.js';
+import { registerSprintRoutes } from './routes/sprints.js';
+import { registerTaskRoutes } from './routes/tasks.js';
+import { registerTimeLogRoutes } from './routes/timelogs.js';
+import { Router } from './router.js';
+import { sendJson } from './utils/http.js';
+
+/**
+ * Create and configure the HTTP application instance.
+ * @param {{ config?: ReturnType<typeof loadConfig> }} [opts]
+ */
+export async function createApp(opts = {}) {
+  const config = opts.config ?? loadConfig();
+  const logger = createLogger(config.logLevel);
+  const store = new JsonStore(config.dbPath);
+  await store.init();
+
+  const router = new Router();
+  router.use(errorHandlerMiddleware(logger));
+  router.use(securityHeadersMiddleware());
+  router.use(requestLoggerMiddleware(logger));
+  router.use(jsonBodyMiddleware());
+  router.use(attachSessionMiddleware({ store, config }));
+
+  router.get('/api/health', async (ctx) => {
+    sendJson(ctx.res, 200, { status: 'ok', uptime: process.uptime() });
+  });
+
+  const deps = { store, config, logger };
+  registerAuthRoutes(router, deps);
+  registerProjectRoutes(router, deps);
+  registerSprintRoutes(router, deps);
+  registerTaskRoutes(router, deps);
+  registerCommentRoutes(router, deps);
+  registerTimeLogRoutes(router, deps);
+
+  const server = http.createServer(async (req, res) => {
+    const parsedUrl = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
+    const ctx = {
+      req,
+      res,
+      method: (req.method ?? 'GET').toUpperCase(),
+      pathname: parsedUrl.pathname,
+      query: parsedUrl.searchParams,
+      params: {},
+      body: {},
+      user: null
+    };
+
+    await router.dispatch(ctx, async () => {
+      sendJson(res, 404, {
+        error: { code: 'NOT_FOUND', message: `No route for ${ctx.method} ${ctx.pathname}` }
+      });
+    });
+  });
+
+  return { server, store, config, logger, router };
+}
