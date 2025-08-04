@@ -10,6 +10,7 @@ import {
   requestLoggerMiddleware,
   securityHeadersMiddleware
 } from './middleware.js';
+import { registerAnalyticsRoutes } from './routes/analytics.js';
 import { registerAuthRoutes } from './routes/auth.js';
 import { registerCommentRoutes } from './routes/comments.js';
 import { registerProjectRoutes } from './routes/projects.js';
@@ -47,6 +48,7 @@ export async function createApp(opts = {}) {
   registerTaskRoutes(router, deps);
   registerCommentRoutes(router, deps);
   registerTimeLogRoutes(router, deps);
+  registerAnalyticsRoutes(router, deps);
 
   const server = http.createServer(async (req, res) => {
     const parsedUrl = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
