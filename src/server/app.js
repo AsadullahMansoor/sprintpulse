@@ -3,6 +3,7 @@ import { URL } from 'node:url';
 import { attachSessionMiddleware } from './auth/session.js';
 import { loadConfig } from './config.js';
 import { JsonStore } from './db/store.js';
+import { EventBroker, registerEventRoutes } from './events/sse.js';
 import { createLogger } from './logger.js';
 import {
   errorHandlerMiddleware,
@@ -29,6 +30,7 @@ export async function createApp(opts = {}) {
   const logger = createLogger(config.logLevel);
   const store = new JsonStore(config.dbPath);
   await store.init();
+  const events = new EventBroker();
 
   const router = new Router();
   router.use(errorHandlerMiddleware(logger));
@@ -41,7 +43,7 @@ export async function createApp(opts = {}) {
     sendJson(ctx.res, 200, { status: 'ok', uptime: process.uptime() });
   });
 
-  const deps = { store, config, logger };
+  const deps = { store, config, logger, events };
   registerAuthRoutes(router, deps);
   registerProjectRoutes(router, deps);
   registerSprintRoutes(router, deps);
@@ -49,6 +51,7 @@ export async function createApp(opts = {}) {
   registerCommentRoutes(router, deps);
   registerTimeLogRoutes(router, deps);
   registerAnalyticsRoutes(router, deps);
+  registerEventRoutes(router, deps);
 
   const server = http.createServer(async (req, res) => {
     const parsedUrl = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
@@ -70,5 +73,9 @@ export async function createApp(opts = {}) {
     });
   });
 
-  return { server, store, config, logger, router };
+  server.on('close', () => {
+    events.closeAll();
+  });
+
+  return { server, store, config, logger, router, events };
 }
