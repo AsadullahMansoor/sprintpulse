@@ -19,6 +19,7 @@ import { registerSprintRoutes } from './routes/sprints.js';
 import { registerTaskRoutes } from './routes/tasks.js';
 import { registerTimeLogRoutes } from './routes/timelogs.js';
 import { Router } from './router.js';
+import { createStaticHandler } from './static.js';
 import { sendJson } from './utils/http.js';
 
 /**
@@ -53,6 +54,8 @@ export async function createApp(opts = {}) {
   registerAnalyticsRoutes(router, deps);
   registerEventRoutes(router, deps);
 
+  const serveStatic = createStaticHandler(config.publicDir);
+
   const server = http.createServer(async (req, res) => {
     const parsedUrl = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
     const ctx = {
@@ -66,11 +69,7 @@ export async function createApp(opts = {}) {
       user: null
     };
 
-    await router.dispatch(ctx, async () => {
-      sendJson(res, 404, {
-        error: { code: 'NOT_FOUND', message: `No route for ${ctx.method} ${ctx.pathname}` }
-      });
-    });
+    await router.dispatch(ctx, () => serveStatic(ctx));
   });
 
   server.on('close', () => {
