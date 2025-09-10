@@ -134,7 +134,7 @@ function renderTaskCard(task) {
   const totalSub = (task.subtasks || []).length;
 
   return `
-    <article class="task-card" data-task-id="${esc(task.id)}">
+    <article class="task-card" draggable="true" data-task-id="${esc(task.id)}">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
         <span class="task-code">${esc(task.code)}</span>
         <span class="pill ${PRIORITY_CLASS[task.priority] || ''}">${esc(task.priority)}</span>
@@ -202,5 +202,57 @@ export function renderBoardView(root, ctx) {
   document.getElementById('topbar-new-task')?.addEventListener('click', () => openNewTaskModal(ctx, 'todo'));
   root.querySelectorAll('.col-add-btn').forEach((btn) => {
     btn.addEventListener('click', () => openNewTaskModal(ctx, btn.dataset.addStatus));
+  });
+
+  wireDragAndDrop(root, ctx);
+}
+
+function wireDragAndDrop(root, ctx) {
+  let draggedTaskId = null;
+
+  root.querySelectorAll('.task-card').forEach((card) => {
+    card.addEventListener('dragstart', (e) => {
+      draggedTaskId = card.dataset.taskId;
+      card.classList.add('dragging');
+      e.dataTransfer?.setData('text/plain', draggedTaskId);
+    });
+    card.addEventListener('dragend', () => {
+      card.classList.remove('dragging');
+      root.querySelectorAll('.kanban-col').forEach((c) => c.classList.remove('drag-over'));
+    });
+  });
+
+  root.querySelectorAll('.kanban-col').forEach((col) => {
+    col.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      col.classList.add('drag-over');
+    });
+    col.addEventListener('dragleave', () => {
+      col.classList.remove('drag-over');
+    });
+    col.addEventListener('drop', async (e) => {
+      e.preventDefault();
+      col.classList.remove('drag-over');
+      const taskId = draggedTaskId || e.dataTransfer?.getData('text/plain');
+      const targetStatus = col.dataset.status;
+      if (!taskId || !targetStatus) return;
+
+      const task = store.tasks.find((t) => t.id === taskId);
+      if (!task || task.status === targetStatus) return;
+
+      const prevStatus = task.status;
+      task.status = targetStatus;
+      ctx.render();
+
+      try {
+        await api.updateTask(taskId, { status: targetStatus });
+        await ctx.refresh();
+        showToast(`Moved ${task.code} to ${targetStatus.replace('_', ' ')}`, 'success');
+      } catch (err) {
+        task.status = prevStatus;
+        ctx.render();
+        showToast(err.message, 'error');
+      }
+    });
   });
 }
