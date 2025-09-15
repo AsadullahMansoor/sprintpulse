@@ -195,6 +195,35 @@ export function render() {
   else if (store.view === 'settings') renderSettingsView(viewRoot, ctx);
 }
 
+window.addEventListener('keydown', (e) => {
+  const tag = document.activeElement?.tagName;
+  const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+
+  if (e.key === 'Escape') {
+    const modalRoot = document.getElementById('modal-root');
+    if (modalRoot && modalRoot.innerHTML) {
+      modalRoot.innerHTML = '';
+    }
+    return;
+  }
+
+  if (typing || !store.user) return;
+
+  if (e.key === '/') {
+    const search = document.getElementById('board-search');
+    if (search) {
+      e.preventDefault();
+      search.focus();
+    }
+  } else if (e.key === 'n') {
+    const newBtn = document.getElementById('topbar-new-task');
+    if (newBtn) {
+      e.preventDefault();
+      newBtn.click();
+    }
+  }
+});
+
 async function bootstrap() {
   applyTheme(store.theme);
   try {

@@ -170,14 +170,81 @@ export function renderBoardView(root, ctx) {
     if (store.filters.sprintId === 'active' && activeSprint && t.sprintId !== activeSprint.id) {
       return false;
     }
+    if (store.filters.sprintId === 'backlog' && t.sprintId !== null) {
+      return false;
+    }
+    if (
+      store.filters.sprintId &&
+      store.filters.sprintId !== 'all' &&
+      store.filters.sprintId !== 'active' &&
+      store.filters.sprintId !== 'backlog' &&
+      t.sprintId !== store.filters.sprintId
+    ) {
+      return false;
+    }
+    if (store.filters.priority && t.priority !== store.filters.priority) {
+      return false;
+    }
+    if (store.filters.assigneeId === 'unassigned' && t.assigneeId !== null) {
+      return false;
+    }
+    if (
+      store.filters.assigneeId &&
+      store.filters.assigneeId !== 'unassigned' &&
+      t.assigneeId !== store.filters.assigneeId
+    ) {
+      return false;
+    }
+    if (store.filters.q) {
+      const q = store.filters.q.toLowerCase();
+      const hay = `${t.code} ${t.title} ${t.description} ${(t.labels || []).join(' ')}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
     return true;
   });
 
+  const sprintFilterOptions = [
+    `<option value="active" ${store.filters.sprintId === 'active' ? 'selected' : ''}>Active Sprint${activeSprint ? ` (${esc(activeSprint.name)})` : ''}</option>`,
+    `<option value="all" ${store.filters.sprintId === 'all' ? 'selected' : ''}>All Tasks</option>`,
+    `<option value="backlog" ${store.filters.sprintId === 'backlog' ? 'selected' : ''}>Backlog Only</option>`,
+    ...store.sprints.map(
+      (s) => `<option value="${esc(s.id)}" ${store.filters.sprintId === s.id ? 'selected' : ''}>${esc(s.name)}</option>`
+    )
+  ].join('');
+
   root.innerHTML = `
     <div class="toolbar">
-      <span style="color:var(--text-muted);font-size:13px;">
-        Showing <strong>${visibleTasks.length}</strong> tasks
-        ${activeSprint ? `in <strong>${esc(activeSprint.name)}</strong>` : 'across workspace'}
+      <input
+        id="board-search"
+        class="input"
+        style="min-width:220px;"
+        type="search"
+        placeholder="Search tasks (press /)"
+        value="${esc(store.filters.q)}"
+      />
+      <select id="filter-sprint" class="select">${sprintFilterOptions}</select>
+      <select id="filter-priority" class="select">
+        <option value="">All Priorities</option>
+        <option value="urgent" ${store.filters.priority === 'urgent' ? 'selected' : ''}>Urgent</option>
+        <option value="high" ${store.filters.priority === 'high' ? 'selected' : ''}>High</option>
+        <option value="medium" ${store.filters.priority === 'medium' ? 'selected' : ''}>Medium</option>
+        <option value="low" ${store.filters.priority === 'low' ? 'selected' : ''}>Low</option>
+      </select>
+      <select id="filter-assignee" class="select">
+        <option value="">All Assignees</option>
+        <option value="unassigned" ${store.filters.assigneeId === 'unassigned' ? 'selected' : ''}>Unassigned</option>
+        ${ctx.project.members
+          .map(
+            (m) =>
+              `<option value="${esc(m.id)}" ${store.filters.assigneeId === m.id ? 'selected' : ''}>${esc(m.name)}</option>`
+          )
+          .join('')}
+      </select>
+      ${store.filters.q || store.filters.priority || store.filters.assigneeId
+        ? '<button id="clear-filters-btn" class="btn btn-sm" type="button">Reset</button>'
+        : ''}
+      <span style="margin-left:auto;color:var(--text-muted);font-size:12px;">
+        ${visibleTasks.length} shown
       </span>
     </div>
 
@@ -198,6 +265,36 @@ export function renderBoardView(root, ctx) {
       }).join('')}
     </div>
   `;
+
+  root.querySelector('#board-search')?.addEventListener('input', (e) => {
+    store.filters.q = e.target.value;
+    renderBoardView(root, ctx);
+    const input = root.querySelector('#board-search');
+    input?.focus();
+    input?.setSelectionRange(input.value.length, input.value.length);
+  });
+
+  root.querySelector('#filter-sprint')?.addEventListener('change', (e) => {
+    store.filters.sprintId = e.target.value;
+    renderBoardView(root, ctx);
+  });
+
+  root.querySelector('#filter-priority')?.addEventListener('change', (e) => {
+    store.filters.priority = e.target.value;
+    renderBoardView(root, ctx);
+  });
+
+  root.querySelector('#filter-assignee')?.addEventListener('change', (e) => {
+    store.filters.assigneeId = e.target.value;
+    renderBoardView(root, ctx);
+  });
+
+  root.querySelector('#clear-filters-btn')?.addEventListener('click', () => {
+    store.filters.q = '';
+    store.filters.priority = '';
+    store.filters.assigneeId = '';
+    renderBoardView(root, ctx);
+  });
 
   document.getElementById('topbar-new-task')?.addEventListener('click', () => openNewTaskModal(ctx, 'todo'));
   root.querySelectorAll('.col-add-btn').forEach((btn) => {
