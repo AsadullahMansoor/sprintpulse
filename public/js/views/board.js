@@ -1,4 +1,5 @@
 import { api } from '../api.js';
+import { openTaskModal } from '../components/taskModal.js';
 import { showToast } from '../components/toast.js';
 import { store } from '../state.js';
 import { esc, formatDuration, initials } from '../utils/dom.js';
@@ -308,6 +309,9 @@ function wireDragAndDrop(root, ctx) {
   let draggedTaskId = null;
 
   root.querySelectorAll('.task-card').forEach((card) => {
+    card.addEventListener('click', () => {
+      openTaskModal(card.dataset.taskId, ctx);
+    });
     card.addEventListener('dragstart', (e) => {
       draggedTaskId = card.dataset.taskId;
       card.classList.add('dragging');
