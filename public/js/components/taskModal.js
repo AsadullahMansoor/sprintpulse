@@ -110,8 +110,16 @@ export async function openTaskModal(taskId, ctx) {
             </section>
 
             <section class="card" style="padding:14px;" id="timelog-panel">
-              <h4 style="margin:0 0 10px;">Recent Time Logs</h4>
-              <div style="display:flex;flex-direction:column;gap:6px;max-height:130px;overflow-y:auto;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                <h4 style="margin:0;">Time Tracking</h4>
+                <button type="button" class="btn btn-sm" id="timer-toggle-btn"></button>
+              </div>
+              <form id="timelog-form" style="display:flex;gap:6px;margin-bottom:10px;">
+                <input id="tl-minutes" class="input" type="number" min="1" max="1440" placeholder="Mins" style="width:76px;" required />
+                <input id="tl-note" class="input" placeholder="Work note..." />
+                <button type="submit" class="btn btn-sm">Log</button>
+              </form>
+              <div style="display:flex;flex-direction:column;gap:6px;max-height:110px;overflow-y:auto;">
                 ${timeLogs.map((l) => `
                   <div style="font-size:12px;border-bottom:1px solid var(--border);padding-bottom:4px;">
                     <strong>${esc(formatDuration(l.durationSeconds))}</strong> by ${esc(l.userName)}
@@ -239,6 +247,8 @@ export async function openTaskModal(taskId, ctx) {
         showToast(err.message, 'error');
       }
     });
+
+    wireTimeTracker(modalRoot, taskId, ctx, loadAndDraw);
   }
 
   try {
@@ -246,4 +256,73 @@ export async function openTaskModal(taskId, ctx) {
   } catch (err) {
     showToast(err.message, 'error');
   }
+}
+
+function wireTimeTracker(modalRoot, taskId, ctx, reload) {
+  const storageKey = `sp_timer_${taskId}`;
+  const btn = modalRoot.querySelector('#timer-toggle-btn');
+
+  function syncLabel() {
+    const started = Number(localStorage.getItem(storageKey) || 0);
+    if (!btn) return;
+    if (started > 0) {
+      const elapsedSec = Math.max(1, Math.floor((Date.now() - started) / 1000));
+      const m = Math.floor(elapsedSec / 60);
+      const s = elapsedSec % 60;
+      btn.textContent = `Stop (${m}m ${String(s).padStart(2, '0')}s)`;
+      btn.classList.add('btn-danger');
+    } else {
+      btn.textContent = 'Start Timer';
+      btn.classList.remove('btn-danger');
+    }
+  }
+
+  syncLabel();
+  const interval = setInterval(() => {
+    if (!document.body.contains(btn)) {
+      clearInterval(interval);
+      return;
+    }
+    syncLabel();
+  }, 1000);
+
+  btn?.addEventListener('click', async () => {
+    const started = Number(localStorage.getItem(storageKey) || 0);
+    if (!started) {
+      localStorage.setItem(storageKey, String(Date.now()));
+      syncLabel();
+      return;
+    }
+    localStorage.removeItem(storageKey);
+    const elapsed = Math.max(60, Math.round((Date.now() - started) / 1000));
+    try {
+      await api.addTimeLog(taskId, {
+        durationSeconds: elapsed,
+        note: 'Tracked via live timer',
+        startedAt: new Date(started).toISOString()
+      });
+      await ctx.refresh();
+      await reload();
+      showToast('Timer entry logged', 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  });
+
+  modalRoot.querySelector('#timelog-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const mins = Number(modalRoot.querySelector('#tl-minutes').value || 0);
+    const note = modalRoot.querySelector('#tl-note').value.trim();
+    try {
+      await api.addTimeLog(taskId, {
+        durationSeconds: Math.max(60, Math.round(mins * 60)),
+        note
+      });
+      await ctx.refresh();
+      await reload();
+      showToast(`Logged ${mins}m`, 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  });
 }
