@@ -10,6 +10,58 @@ import { renderSettingsView } from './views/settings.js';
 import { renderSprintsView } from './views/sprints.js';
 
 const appRoot = document.getElementById('app');
+let eventSource = null;
+let syncTimer = null;
+
+function disconnectEvents() {
+  if (eventSource) {
+    eventSource.close();
+    eventSource = null;
+  }
+  setState({ liveConnected: false });
+}
+
+function connectEvents(projectId) {
+  disconnectEvents();
+  if (!projectId || !store.user) return;
+
+  const es = new EventSource(`/api/projects/${encodeURIComponent(projectId)}/events`);
+  eventSource = es;
+
+  es.addEventListener('connected', () => {
+    setState({ liveConnected: true });
+    render();
+  });
+
+  const scheduleRefresh = () => {
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(async () => {
+      if (store.activeProjectId === projectId) {
+        await refreshProjectData(projectId);
+        render();
+      }
+    }, 250);
+  };
+
+  for (const evt of [
+    'task.created',
+    'task.updated',
+    'task.deleted',
+    'sprint.updated',
+    'project.updated',
+    'comment.created',
+    'timelog.created'
+  ]) {
+    es.addEventListener(evt, scheduleRefresh);
+  }
+
+  es.onerror = () => {
+    if (store.liveConnected) {
+      setState({ liveConnected: false });
+      render();
+    }
+  };
+}
 
 function applyTheme(theme) {
   document.documentElement.setAttribute('data-theme', theme);
@@ -29,7 +81,9 @@ async function loadWorkspace() {
 
   if (activeId) {
     await refreshProjectData(activeId);
+    connectEvents(activeId);
   } else {
+    disconnectEvents();
     setState({ sprints: [], tasks: [], analytics: null });
   }
 }
@@ -149,6 +203,7 @@ export function render() {
     localStorage.setItem('sp_project', projectId);
     setState({ activeProjectId: projectId });
     await refreshProjectData(projectId);
+    connectEvents(projectId);
     render();
   });
 
@@ -162,6 +217,7 @@ export function render() {
   });
 
   appRoot.querySelector('#logout-btn')?.addEventListener('click', async () => {
+    disconnectEvents();
     await api.logout();
     setState({ user: null, projects: [], tasks: [], sprints: [], analytics: null });
     render();
