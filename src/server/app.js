@@ -8,6 +8,7 @@ import { createLogger } from './logger.js';
 import {
   errorHandlerMiddleware,
   jsonBodyMiddleware,
+  rateLimitMiddleware,
   requestLoggerMiddleware,
   securityHeadersMiddleware
 } from './middleware.js';
@@ -36,6 +37,10 @@ export async function createApp(opts = {}) {
   const router = new Router();
   router.use(errorHandlerMiddleware(logger));
   router.use(securityHeadersMiddleware());
+  router.use(rateLimitMiddleware({
+    windowMs: config.rateLimitWindowMs,
+    max: config.rateLimitMax
+  }));
   router.use(requestLoggerMiddleware(logger));
   router.use(jsonBodyMiddleware());
   router.use(attachSessionMiddleware({ store, config }));
