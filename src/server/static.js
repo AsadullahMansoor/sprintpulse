@@ -35,7 +35,20 @@ export function createStaticHandler(publicDir) {
       return;
     }
 
-    const reqPath = ctx.pathname === '/' ? '/index.html' : ctx.pathname;
+    let decodedPath;
+    try {
+      decodedPath = decodeURIComponent(ctx.pathname);
+    } catch {
+      sendJson(ctx.res, 400, { error: { code: 'BAD_REQUEST', message: 'Malformed URL path' } });
+      return;
+    }
+
+    if (decodedPath.includes('..') || decodedPath.includes('\0')) {
+      sendJson(ctx.res, 403, { error: { code: 'FORBIDDEN', message: 'Access denied' } });
+      return;
+    }
+
+    const reqPath = decodedPath === '/' ? '/index.html' : decodedPath;
     const candidate = path.resolve(resolvedRoot, `.${reqPath}`);
 
     // Prevent path traversal outside publicDir
