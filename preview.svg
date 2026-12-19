@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 360" fill="none">
+  <rect width="960" height="360" rx="16" fill="#F8FAFC"/>
+  <rect x="32" y="32" width="896" height="296" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+  <text x="64" y="82" fill="#2563EB" font-family="ui-monospace, monospace" font-size="14" letter-spacing="2">SPRINTPULSE</text>
+  <text x="64" y="128" fill="#0F172A" font-family="sans-serif" font-size="32" font-weight="700">Sprint Planning, Kanban &amp; Time Tracking</text>
+  <rect x="64" y="168" width="256" height="128" rx="8" fill="#F1F5F9"/>
+  <text x="84" y="198" fill="#475569" font-family="ui-monospace, monospace" font-size="13">TODO (4)</text>
+  <rect x="352" y="168" width="256" height="128" rx="8" fill="#EFF6FF"/>
+  <text x="372" y="198" fill="#1D4ED8" font-family="ui-monospace, monospace" font-size="13">IN PROGRESS (3)</text>
+  <rect x="640" y="168" width="256" height="128" rx="8" fill="#ECFDF5"/>
+  <text x="660" y="198" fill="#047857" font-family="ui-monospace, monospace" font-size="13">DONE (12)</text>
+</svg>

@@ -75,3 +75,5 @@ node --test tests/*.test.js
 | Subtasks | `POST /api/tasks/:id/subtasks`, `PATCH /api/tasks/:id/subtasks/:subId`, `DELETE /api/tasks/:id/subtasks/:subId` |
 | Collaboration | `POST /api/tasks/:taskId/comments`, `DELETE /api/comments/:id`, `POST /api/tasks/:taskId/timelogs` |
 | Analytics & Live | `GET /api/projects/:projectId/analytics`, `GET /api/projects/:projectId/events` (SSE) |
+
+![sprintpulse preview](preview.svg)
