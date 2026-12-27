@@ -1,7 +1,7 @@
 import { requireAuth } from '../auth/session.js';
 import { assertProjectMember } from '../services/access.js';
 import { recordActivity } from '../services/activity.js';
-import { conflict, notFound } from '../utils/errors.js';
+import { badRequest, conflict, notFound } from '../utils/errors.js';
 import { sendJson } from '../utils/http.js';
 import { createId, nowIso } from '../utils/id.js';
 import { optionalString, requireString } from '../utils/validate.js';
@@ -24,6 +24,22 @@ function hydrateSprint(sprint, state) {
   };
 }
 
+function optionalDate(value, field) {
+  const date = optionalString(value, field, 10);
+  if (!date) {
+    return null;
+  }
+  const parsed = new Date(`${date}T00:00:00.000Z`);
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+    Number.isNaN(parsed.getTime()) ||
+    parsed.toISOString().slice(0, 10) !== date
+  ) {
+    throw badRequest(`${field} must be a valid date in YYYY-MM-DD format`);
+  }
+  return date;
+}
+
 /**
  * Register sprint lifecycle routes for a project.
  * @param {import('../router.js').Router} router
@@ -43,8 +59,11 @@ export function registerSprintRoutes(router, { store, events }) {
   router.post('/api/projects/:projectId/sprints', requireAuth, async (ctx) => {
     const name = requireString(ctx.body.name, 'name', { min: 2, max: 80 });
     const goal = optionalString(ctx.body.goal, 'goal', 400);
-    const startDate = optionalString(ctx.body.startDate, 'startDate', 32) || null;
-    const endDate = optionalString(ctx.body.endDate, 'endDate', 32) || null;
+    const startDate = optionalDate(ctx.body.startDate, 'startDate');
+    const endDate = optionalDate(ctx.body.endDate, 'endDate');
+    if (startDate && endDate && startDate > endDate) {
+      throw badRequest('startDate must be on or before endDate');
+    }
 
     const sprint = await store.transaction((draft) => {
       assertProjectMember(draft, ctx.params.projectId, ctx.user.id);

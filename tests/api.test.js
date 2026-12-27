@@ -61,6 +61,32 @@ test('full project -> sprint -> task -> comment -> timelog lifecycle', async () 
     assert.equal(prjRes.status, 201);
     const projectId = prjRes.data.project.id;
 
+    const invalidDateSprint = await api(
+      srv.baseUrl,
+      `/api/projects/${projectId}/sprints`,
+      {
+        method: 'POST',
+        token,
+        body: { name: 'Invalid date', startDate: '2025-02-30' }
+      }
+    );
+    assert.equal(invalidDateSprint.status, 400);
+
+    const reversedDateSprint = await api(
+      srv.baseUrl,
+      `/api/projects/${projectId}/sprints`,
+      {
+        method: 'POST',
+        token,
+        body: {
+          name: 'Reversed dates',
+          startDate: '2025-09-10',
+          endDate: '2025-09-01'
+        }
+      }
+    );
+    assert.equal(reversedDateSprint.status, 400);
+
     // Create sprint and start it
     const sprRes = await api(srv.baseUrl, `/api/projects/${projectId}/sprints`, {
       method: 'POST',
