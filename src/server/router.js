@@ -91,9 +91,13 @@ export class Router {
         continue;
       }
       const params = {};
-      route.paramNames.forEach((name, idx) => {
-        params[name] = decodeURIComponent(matched[idx + 1]);
-      });
+      try {
+        route.paramNames.forEach((name, idx) => {
+          params[name] = decodeURIComponent(matched[idx + 1]);
+        });
+      } catch {
+        return null;
+      }
       return { route, params };
     }
     return null;
